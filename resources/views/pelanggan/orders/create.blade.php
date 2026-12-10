@@ -6,6 +6,7 @@
 @php
     $minimalQris = 500000;
     $waAdminNumber = '6287870221507';
+    $rekeningTfLabel = 'BCA 1234567890 a.n. Rich Gallery';
     $hargaKatalog = (!$isCustom && $produk) ? (float) $produk->harga : 0;
     $budgetCustomAwal = (float) preg_replace('/[^\d]/', '', (string) old('budget_custom', 0));
     $hargaSatuanAwal = $isCustom ? $budgetCustomAwal : $hargaKatalog;
@@ -128,7 +129,7 @@
                         QRIS (Min. pembelian Rp500.000)
                     </option>
                     <option value="tf" {{ $metodeBayarAwal === 'tf' ? 'selected' : '' }}>
-                        TF (Rekening Toko / Pemilik)
+                        TF ({{ $rekeningTfLabel }})
                     </option>
                     <option value="cash" {{ $metodeBayarAwal === 'cash' ? 'selected' : '' }}>
                         Tunai
@@ -139,6 +140,9 @@
                         QRIS hanya bisa digunakan untuk total pembelian minimal Rp500.000. Silakan pilih TF atau Tunai.
                     @endif
                 </small>
+                <small id="catatan-rekening-tf" style="display: none; margin-top: 4px; font-size: 12px; color: #62434f; font-weight: 600;">
+                    Transfer ke: {{ $rekeningTfLabel }}
+                </small>
             </div>
 
             <div id="info-qris" style="display: none; background: #fff8fa; border: 1px solid #f0cbd6; padding: 14px; border-radius: 12px; margin-bottom: 14px; font-size: 13px; color: #62434f;">
@@ -147,14 +151,6 @@
                      style="max-width: 220px; width: 100%; height: auto; border-radius: 8px; border: 1px solid #ead2da; display: block; margin-bottom: 8px;">
                 <p style="margin: 0; font-size: 12px; color: #866e78;">
                     Nominal wajib dibayar: <strong id="nominal-qris">Rp{{ number_format($totalAwal, 0, ',', '.') }}</strong>. Setelah scan & bayar, unggah bukti pembayaran di bawah.
-                </p>
-            </div>
-
-            <div id="info-tf" style="display: none; background: #fff8fa; border: 1px solid #f0cbd6; padding: 14px; border-radius: 12px; margin-bottom: 14px; font-size: 13px; color: #62434f;">
-                <p style="margin: 0 0 6px; font-weight: 700;">Informasi Transfer Bank (TF):</p>
-                <p style="margin: 0 0 4px;">Bank BCA — <strong>1234567890</strong> a.n. <strong>Rich Gallery</strong></p>
-                <p style="margin: 0; font-size: 12px; color: #866e78;">
-                    Silakan transfer sesuai total pesanan, lalu unggah bukti pembayaran di kolom di bawah ini.
                 </p>
             </div>
 
@@ -209,13 +205,13 @@
     const selectBayar = document.getElementById('metode_pembayaran');
     const optQris = document.getElementById('opt-qris');
     const catatanQris = document.getElementById('catatan-syarat-qris');
+    const catatanTf = document.getElementById('catatan-rekening-tf');
     const estimasiEl = document.getElementById('estimasi-total');
     const nominalQrisEl = document.getElementById('nominal-qris');
     const btnWaCustom = document.getElementById('btn-wa-custom');
     const linkWaAtas = document.getElementById('link-wa-atas');
 
     const boxQris = document.getElementById('info-qris');
-    const boxTf = document.getElementById('info-tf');
     const boxCash = document.getElementById('info-cash');
 
     function parseAngkaBersih(nilai) {
@@ -267,8 +263,10 @@
             : 'QRIS hanya bisa digunakan untuk total pembelian minimal Rp500.000. Silakan pilih TF atau Tunai.';
 
         const metode = selectBayar.value;
+        if (catatanTf) {
+            catatanTf.style.display = metode === 'tf' ? 'block' : 'none';
+        }
         boxQris.style.display = (metode === 'qris' && bolehQris) ? 'block' : 'none';
-        boxTf.style.display = metode === 'tf' ? 'block' : 'none';
         boxCash.style.display = metode === 'cash' ? 'block' : 'none';
 
         updateWaLink(qty, total);

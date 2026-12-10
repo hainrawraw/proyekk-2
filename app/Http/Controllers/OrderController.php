@@ -6,6 +6,8 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Validator;
 
 class OrderController extends Controller
@@ -86,27 +88,93 @@ class OrderController extends Controller
             $buktiPath = $request->file('bukti_pembayaran')->store('bukti-pembayaran', 'public');
         }
 
-        $order = Order::create([
-            'product_id'        => (!$isCustom && $produk) ? $produk->id : null,
-            'jumlah'            => $jumlah,
-            'nama_penerima'     => $validated['nama_penerima'],
-            'no_hp'             => $validated['no_hp'],
-            'alamat'            => $validated['alamat'],
-            'metode_penerimaan' => $validated['metode_penerimaan'],
-            'jadwal_pesanan'    => $validated['jadwal_pesanan'],
-            'status'            => 'dalam_antrian',
-            'catatan'           => $catatan !== '' ? $catatan : null,
-        ]);
+        $resolvePaymentMethod = function (string $selected): string {
+            $candidates = match (strtolower(trim($selected))) {
+                'tf' => ['tf', 'transfer', 'bank_transfer', 'transfer_bank', 'rekening'],
+                'cash', 'tunai' => ['cash', 'tunai', 'cod'],
+                'qris' => ['qris', 'qr', 'ewallet', 'e-wallet'],
+                default => [$selected],
+            };
 
+            $allowedValues = [];
+            try {
+                $colType = DB::selectOne("SHOW COLUMNS FROM `payments` LIKE 'metode_pembayaran'");
+                if ($colType && isset($colType->Type) && preg_match("/^enum\((.+)\)$/i", (string) $colType->Type, $matches)) {
+                    preg_match_all("/'((?:\\\\'|[^'])*)'/", $matches[1], $enumMatches);
+                    $allowedValues = array_map(fn ($v) => stripcslashes($v), $enumMatches[1] ?? []);
+                }
+            } catch (\Throwable) {
+                $allowedValues = [];
+            }
+
+            if (!empty($allowedValues)) {
+                foreach ($candidates as $candidate) {
+                    foreach ($allowedValues as $allowed) {
+                        if (strcasecmp($candidate, $allowed) === 0) {
+                            return $allowed;
+                        }
+                    }
+                }
+                return $allowedValues[0];
+            }
+
+            return $candidates[0];
+        };
+
+        $metodePembayaranDb = $resolvePaymentMethod($validated['metode_pembayaran']);
         $statusPembayaran = $buktiPath ? 'menunggu_verifikasi' : 'menunggu_pembayaran';
 
-        Payment::create([
-            'order_id'          => $order->id,
-            'metode_pembayaran' => $validated['metode_pembayaran'],
-            'jumlah_bayar'      => $totalHarga,
-            'bukti_pembayaran'  => $buktiPath,
-            'status'            => $statusPembayaran,
-        ]);
+        $order = DB::transaction(function () use (
+            $isCustom,
+            $produk,
+            $jumlah,
+            $validated,
+            $catatan,
+            $metodePembayaranDb,
+            $totalHarga,
+            $buktiPath,
+            $statusPembayaran
+        ) {
+            if (!$isCustom && $produk) {
+                $lockedProduct = Product::whereKey($produk->id)->lockForUpdate()->first();
+                if ($lockedProduct) {
+                    $stockCol = Schema::hasColumn('products', 'stok')
+                        ? 'stok'
+                        : (Schema::hasColumn('products', 'jumlah_stok') ? 'jumlah_stok' : null);
+
+                    if ($stockCol) {
+                        $currentStock = (int) ($lockedProduct->{$stockCol} ?? 0);
+                        $lockedProduct->{$stockCol} = max(0, $currentStock - $jumlah);
+                        if ($lockedProduct->{$stockCol} === 0 && Schema::hasColumn('products', 'status_ketersediaan')) {
+                            $lockedProduct->status_ketersediaan = 'Tidak Tersedia';
+                        }
+                        $lockedProduct->save();
+                    }
+                }
+            }
+
+            $createdOrder = Order::create([
+                'product_id'        => (!$isCustom && $produk) ? $produk->id : null,
+                'jumlah'            => $jumlah,
+                'nama_penerima'     => $validated['nama_penerima'],
+                'no_hp'             => $validated['no_hp'],
+                'alamat'            => $validated['alamat'],
+                'metode_penerimaan' => $validated['metode_penerimaan'],
+                'jadwal_pesanan'    => $validated['jadwal_pesanan'],
+                'status'            => 'dalam_antrian',
+                'catatan'           => $catatan !== '' ? $catatan : null,
+            ]);
+
+            Payment::create([
+                'order_id'          => $createdOrder->id,
+                'metode_pembayaran' => $metodePembayaranDb,
+                'jumlah_bayar'      => $totalHarga,
+                'bukti_pembayaran'  => $buktiPath,
+                'status'            => $statusPembayaran,
+            ]);
+
+            return $createdOrder;
+        });
 
         $ids = collect(session('riwayat_order_ids', []))->push($order->id)->unique()->values()->all();
         session(['riwayat_order_ids' => $ids]);
