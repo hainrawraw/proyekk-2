@@ -23,9 +23,17 @@ class OrderController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->has('budget_custom')) {
+            $cleanedBudget = preg_replace('/[^\d]/', '', (string) $request->input('budget_custom'));
+            $request->merge([
+                'budget_custom' => $cleanedBudget !== '' ? (int) $cleanedBudget : null,
+            ]);
+        }
+
         $validated = $request->validate([
             'product_id'        => 'nullable|exists:products,id',
             'is_custom'         => 'nullable|boolean',
+            'budget_custom'     => 'nullable|numeric|min:0',
             'jumlah'            => 'required|integer|min:1',
             'nama_penerima'     => 'required|string|max:255',
             'no_hp'             => 'required|string|max:30',
@@ -43,24 +51,34 @@ class OrderController extends Controller
 
         $isCustom = !empty($validated['is_custom']) || is_null($produk);
         $jumlah = (int) $validated['jumlah'];
-        $hargaSatuan = (!$isCustom && $produk) ? (float) $produk->harga : 0;
+        $budgetCustom = (float) ($validated['budget_custom'] ?? 0);
+        $hargaSatuan = $isCustom
+            ? $budgetCustom
+            : ($produk ? (float) $produk->harga : 0);
         $totalHarga = $hargaSatuan * $jumlah;
         $minimalQris = 500000;
 
-        validator($validated, [])->after(function (Validator $validator) use ($validated, $isCustom, $totalHarga, $minimalQris) {
-            if (($validated['metode_pembayaran'] ?? null) === 'qris') {
-                if ($isCustom || $totalHarga < $minimalQris) {
-                    $validator->errors()->add(
-                        'metode_pembayaran',
-                        'QRIS hanya dapat digunakan untuk produk katalog dengan total minimal Rp500.000.'
-                    );
-                }
+        validator($validated, [])->after(function (Validator $validator) use ($validated, $isCustom, $budgetCustom, $totalHarga, $minimalQris) {
+            if ($isCustom && $budgetCustom <= 0) {
+                $validator->errors()->add(
+                    'budget_custom',
+                    'Silakan isi nominal budget/harga yang diajukan untuk pesanan custom.'
+                );
+            }
+
+            if (($validated['metode_pembayaran'] ?? null) === 'qris' && $totalHarga < $minimalQris) {
+                $validator->errors()->add(
+                    'metode_pembayaran',
+                    'QRIS hanya dapat digunakan untuk total pembelian minimal Rp500.000.'
+                );
             }
         })->validate();
 
         $catatan = trim((string) ($validated['catatan'] ?? ''));
         if ($isCustom) {
-            $catatan = '[CUSTOM] ' . ($catatan !== '' ? $catatan : 'Pesanan custom buket');
+            $infoBudget = 'Budget Rp' . number_format($hargaSatuan, 0, ',', '.');
+            $detail = $catatan !== '' ? $catatan : 'Pesanan custom buket';
+            $catatan = "[CUSTOM] {$infoBudget} — {$detail}";
         }
 
         $buktiPath = null;

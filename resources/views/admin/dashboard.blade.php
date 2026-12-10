@@ -7,7 +7,7 @@
     <div class="flex flex-wrap justify-between items-center gap-4">
         <div>
             <h2 class="text-2xl font-bold text-gray-900">Ringkasan hari ini</h2>
-            <p class="text-sm text-gray-500">Halo, Nurhaliza. Mari siapkan cerita indah hari ini.</p>
+            <p class="text-sm text-gray-500">Halo, {{ Auth::user()->name ?? 'Admin' }}. Mari siapkan cerita indah hari ini.</p>
         </div>
         <div id="device-current-date" class="bg-white border border-gray-200 px-4 py-2 rounded-xl text-xs font-semibold text-gray-700 shadow-sm">
             Memuat tanggal...

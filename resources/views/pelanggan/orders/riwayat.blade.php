@@ -120,13 +120,7 @@
                     {{ $order->catatan ?? 'Penjual sedang menindaklanjuti kendala pada pesanan ini.' }}
                 </div>
             @else
-                <div class="steps">
-                    <div class="step {{ $infoStatus['step'] >= 1 ? 'active' : '' }}">1. Dalam Antrian</div>
-                    <div class="step {{ $infoStatus['step'] >= 2 ? 'active' : '' }}">2. Diterima</div>
-                    <div class="step {{ $infoStatus['step'] >= 3 ? 'active' : '' }}">3. Sedang Dibuat</div>
-                    <div class="step {{ $infoStatus['step'] >= 3 ? 'active' : '' }}">4. Siap Diambil</div>
-                
-                </div>
+                 
             @endif
 
             @if ($order->catatan && $order->status !== 'ada_kendala')

@@ -46,7 +46,7 @@
             </li>
 
             <li>
-                <a href="{{ url('/#custom') }}"
+                <a href="{{ url('/pesan') }}"
                    class="nav-cta nav-anchor"
                    data-hash="#custom">
                     Custom Buket

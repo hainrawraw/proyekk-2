@@ -5,10 +5,13 @@
 @section('content')
 @php
     $minimalQris = 500000;
-    $hargaSatuan = (!$isCustom && $produk) ? (float) $produk->harga : 0;
-    $jumlahAwal = (int) old('jumlah', 1);
-    $totalAwal = $hargaSatuan * max(1, $jumlahAwal);
-    $bisaQrisAwal = (!$isCustom && $produk) ? ($totalAwal >= $minimalQris) : false;
+    $waAdminNumber = '6287870221507';
+    $hargaKatalog = (!$isCustom && $produk) ? (float) $produk->harga : 0;
+    $budgetCustomAwal = (float) preg_replace('/[^\d]/', '', (string) old('budget_custom', 0));
+    $hargaSatuanAwal = $isCustom ? $budgetCustomAwal : $hargaKatalog;
+    $jumlahAwal = max(1, (int) old('jumlah', 1));
+    $totalAwal = $hargaSatuanAwal * $jumlahAwal;
+    $bisaQrisAwal = $totalAwal >= $minimalQris;
     $metodeBayarAwal = old('metode_pembayaran', $bisaQrisAwal ? 'qris' : 'tf');
     if ($metodeBayarAwal === 'qris' && !$bisaQrisAwal) {
         $metodeBayarAwal = 'tf';
@@ -28,8 +31,8 @@
         </div>
 
         <p style="font-size: 13px; color: #866e78; margin-bottom: 20px;">
-            Bisa pesan online atau datang ke toko. Untuk custom buket bisa juga chat
-            <a href="https://wa.me/6287870221507" target="_blank" rel="noopener" style="color: #b85879; font-weight: 700;">WhatsApp</a>.
+            Bisa pesan online atau datang ke toko. Untuk custom buket bisa isi form di bawah atau langsung chat
+            <a id="link-wa-atas" href="https://wa.me/{{ $waAdminNumber }}" target="_blank" rel="noopener" style="color: #b85879; font-weight: 700;">WhatsApp Admin</a>.
         </p>
 
         @if (session('success'))
@@ -49,21 +52,33 @@
             </div>
         @endif
 
-        <form action="{{ route('orders.store') }}" method="POST" enctype="multipart/form-data">
+        <form id="form-pemesanan" action="{{ route('orders.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
 
-            @if ($produk)
+            @if ($produk && !$isCustom)
                 <input type="hidden" name="product_id" value="{{ $produk->id }}">
                 <div style="background: #fff0f4; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; color: #62434f;">
-                    <strong>Produk:</strong> {{ $produk->nama_produk }} — Rp{{ number_format($hargaSatuan, 0, ',', '.') }}
+                    <strong>Produk:</strong> {{ $produk->nama_produk }} — Rp{{ number_format($hargaKatalog, 0, ',', '.') }}
                 </div>
             @endif
 
             <input type="hidden" name="is_custom" value="{{ $isCustom ? 1 : 0 }}">
 
+            @if ($isCustom)
+                <div style="margin-bottom: 14px;">
+                    <label style="display: block; font-size: 13px; font-weight: 700; color: #62434f; margin-bottom: 5px;">Budget / Harga yang Diajukan per Buket (Rp) *</label>
+                    <input type="text" inputmode="numeric" id="budget_custom" name="budget_custom"
+                           value="{{ old('budget_custom') }}" required placeholder="Contoh: 400000"
+                           style="width: 100%; padding: 10px 12px; border: 1px solid #e7ccd4; border-radius: 10px;">
+                    <small style="display: block; margin-top: 4px; font-size: 12px; color: #866e78;">
+                        Masukkan angka saja atau pakai pemisah ribuan, contoh: 400000 atau 400.000.
+                    </small>
+                </div>
+            @endif
+
             <div style="margin-bottom: 14px;">
                 <label style="display: block; font-size: 13px; font-weight: 700; color: #62434f; margin-bottom: 5px;">Nama *</label>
-                <input type="text" name="nama_penerima" value="{{ old('nama_penerima') }}" required
+                <input type="text" id="nama_penerima" name="nama_penerima" value="{{ old('nama_penerima') }}" required
                        style="width: 100%; padding: 10px 12px; border: 1px solid #e7ccd4; border-radius: 10px;">
             </div>
 
@@ -96,11 +111,7 @@
             </div>
 
             <div style="background: #fff9fb; border: 1px dashed #e5b8c6; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 13px; color: #62434f;">
-                @if (!$isCustom && $produk)
-                    Estimasi Total: <strong id="estimasi-total">Rp{{ number_format($totalAwal, 0, ',', '.') }}</strong>
-                @else
-                    Estimasi Total: <strong>Disesuaikan setelah detail custom buket dikonfirmasi</strong>
-                @endif
+                Estimasi Total: <strong id="estimasi-total">Rp{{ number_format($totalAwal, 0, ',', '.') }}</strong>
             </div>
 
             <div style="margin-bottom: 14px;">
@@ -130,7 +141,6 @@
                 </small>
             </div>
 
-            {{-- Info Barcode QRIS (muncul saat QRIS dipilih & >= 500k) --}}
             <div id="info-qris" style="display: none; background: #fff8fa; border: 1px solid #f0cbd6; padding: 14px; border-radius: 12px; margin-bottom: 14px; font-size: 13px; color: #62434f;">
                 <p style="margin: 0 0 8px; font-weight: 700;">Scan Barcode QRIS di Bawah Ini:</p>
                 <img src="{{ asset('images/qris-toko.png') }}" alt="Barcode QRIS Rich Gallery"
@@ -140,7 +150,6 @@
                 </p>
             </div>
 
-            {{-- Info Rekening TF (muncul saat TF dipilih) --}}
             <div id="info-tf" style="display: none; background: #fff8fa; border: 1px solid #f0cbd6; padding: 14px; border-radius: 12px; margin-bottom: 14px; font-size: 13px; color: #62434f;">
                 <p style="margin: 0 0 6px; font-weight: 700;">Informasi Transfer Bank (TF):</p>
                 <p style="margin: 0 0 4px;">Bank BCA — <strong>1234567890</strong> a.n. <strong>Rich Gallery</strong></p>
@@ -149,7 +158,6 @@
                 </p>
             </div>
 
-            {{-- Info Tunai (muncul saat Cash dipilih) --}}
             <div id="info-cash" style="display: none; background: #fff8fa; border: 1px solid #f0cbd6; padding: 14px; border-radius: 12px; margin-bottom: 14px; font-size: 13px; color: #62434f;">
                 <p style="margin: 0; font-weight: 700;">Pembayaran Tunai (Cash)</p>
                 <p style="margin: 4px 0 0; font-size: 12px; color: #866e78;">
@@ -167,7 +175,7 @@
                 <label style="display: block; font-size: 13px; font-weight: 700; color: #62434f; margin-bottom: 5px;">
                     {{ $isCustom ? 'Detail Custom Buket *' : 'Catatan' }}
                 </label>
-                <textarea name="catatan" rows="2" {{ $isCustom ? 'required' : '' }}
+                <textarea id="catatan" name="catatan" rows="2" {{ $isCustom ? 'required' : '' }}
                           placeholder="Tulis detail custom atau catatan pesanan..."
                           style="width: 100%; padding: 10px 12px; border: 1px solid #e7ccd4; border-radius: 10px;">{{ old('catatan') }}</textarea>
             </div>
@@ -175,35 +183,72 @@
             <button type="submit" style="width: 100%; border: 0; background: #b85879; color: #fff; padding: 13px; border-radius: 10px; font-weight: 700; cursor: pointer;">
                 Kirim Pesanan
             </button>
+
+            @if ($isCustom)
+                <a id="btn-wa-custom" href="https://wa.me/{{ $waAdminNumber }}" target="_blank" rel="noopener"
+                   style="display: block; text-align: center; margin-top: 10px; width: 100%; background: #ecfdf5; border: 1px solid #86efac; color: #166534; padding: 11px; border-radius: 10px; font-size: 13px; font-weight: 700; text-decoration: none;">
+                    Diskusi Custom via WhatsApp Admin
+                </a>
+            @endif
         </form>
     </div>
 </section>
 
 <script>
 (function () {
-    const hargaSatuan = {{ json_encode($hargaSatuan) }};
+    const hargaKatalog = {{ json_encode($hargaKatalog) }};
     const isCustom = {{ json_encode((bool) $isCustom) }};
     const minimalQris = {{ json_encode($minimalQris) }};
+    const waAdminNumber = {{ json_encode($waAdminNumber) }};
 
+    const formEl = document.getElementById('form-pemesanan');
+    const budgetCustomInput = document.getElementById('budget_custom');
+    const namaInput = document.getElementById('nama_penerima');
+    const catatanInput = document.getElementById('catatan');
     const jumlahInput = document.getElementById('jumlah');
     const selectBayar = document.getElementById('metode_pembayaran');
     const optQris = document.getElementById('opt-qris');
     const catatanQris = document.getElementById('catatan-syarat-qris');
     const estimasiEl = document.getElementById('estimasi-total');
     const nominalQrisEl = document.getElementById('nominal-qris');
+    const btnWaCustom = document.getElementById('btn-wa-custom');
+    const linkWaAtas = document.getElementById('link-wa-atas');
 
     const boxQris = document.getElementById('info-qris');
     const boxTf = document.getElementById('info-tf');
     const boxCash = document.getElementById('info-cash');
 
+    function parseAngkaBersih(nilai) {
+        const digits = String(nilai || '').replace(/[^\d]/g, '');
+        return digits ? parseInt(digits, 10) : 0;
+    }
+
     function formatRupiah(angka) {
         return 'Rp' + Math.round(angka).toLocaleString('id-ID');
     }
 
+    function updateWaLink(qty, total) {
+        const nama = namaInput ? namaInput.value.trim() : '';
+        const catatan = catatanInput ? catatanInput.value.trim() : '';
+        const lines = [
+            'Halo Admin Rich Gallery, saya ingin diskusi custom buket.',
+            nama ? `Nama: ${nama}` : null,
+            `Jumlah: ${qty}`,
+            `Estimasi Budget: ${formatRupiah(total)}`,
+            catatan ? `Detail: ${catatan}` : null,
+        ].filter(Boolean);
+
+        const waUrl = `https://wa.me/${waAdminNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
+        if (btnWaCustom) btnWaCustom.href = waUrl;
+        if (linkWaAtas && isCustom) linkWaAtas.href = waUrl;
+    }
+
     function sinkronFormPembayaran() {
         const qty = Math.max(1, parseInt(jumlahInput.value || '1', 10));
-        const total = (!isCustom && hargaSatuan > 0) ? (hargaSatuan * qty) : 0;
-        const bolehQris = (!isCustom && hargaSatuan > 0) ? (total >= minimalQris) : false;
+        const budgetCustom = budgetCustomInput ? parseAngkaBersih(budgetCustomInput.value) : 0;
+        const hargaSatuan = isCustom ? budgetCustom : hargaKatalog;
+        const total = hargaSatuan * qty;
+        const bolehQris = total >= minimalQris;
 
         if (estimasiEl) {
             estimasiEl.textContent = formatRupiah(total);
@@ -225,10 +270,21 @@
         boxQris.style.display = (metode === 'qris' && bolehQris) ? 'block' : 'none';
         boxTf.style.display = metode === 'tf' ? 'block' : 'none';
         boxCash.style.display = metode === 'cash' ? 'block' : 'none';
+
+        updateWaLink(qty, total);
+    }
+
+    if (formEl && budgetCustomInput) {
+        formEl.addEventListener('submit', function () {
+            budgetCustomInput.value = String(parseAngkaBersih(budgetCustomInput.value));
+        });
     }
 
     jumlahInput.addEventListener('input', sinkronFormPembayaran);
     selectBayar.addEventListener('change', sinkronFormPembayaran);
+    if (budgetCustomInput) budgetCustomInput.addEventListener('input', sinkronFormPembayaran);
+    if (namaInput) namaInput.addEventListener('input', sinkronFormPembayaran);
+    if (catatanInput) catatanInput.addEventListener('input', sinkronFormPembayaran);
     sinkronFormPembayaran();
 })();
 </script>

@@ -21,7 +21,7 @@
     </script>
 </head>
 <body class="bg-[#f9eff2] text-gray-800 font-sans antialiased min-h-screen flex items-center justify-center p-6">
-    <div class="max-w-4xl w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+    <div class="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
         <!-- Kiri: Logo & Nama Toko -->
         <div class="flex flex-col items-center text-center">
             <img src="{{ asset('images/logo.png') }}" alt="Logo Rich Gallery"
@@ -34,7 +34,7 @@
             <h2 class="font-serif text-3xl text-center font-bold mb-2">Login</h2>
             <p class="text-center text-pink-100 text-sm mb-8">Silahkan Masuk untuk Melanjutkan.</p>
 
-            <form method="POST" action="{{ route('admin.login.store') }}">
+            <form method="POST" action="{{ route('login.process') }}">
                 @csrf
                 <div class="mb-4 relative">
                     <span class="absolute inset-y-0 left-4 flex items-center text-gray-700">
@@ -53,7 +53,11 @@
                            aria-label="Password"
                            class="w-full rounded-full border border-gray-900/40 bg-white/20 py-3.5 pl-12 pr-4 text-white placeholder-pink-100 focus:bg-white/30 focus:outline-none">
                 </div>
+
                 @error('username')
+                    <p role="alert" class="mb-2 text-center text-sm text-white">{{ $message }}</p>
+                @enderror
+                @error('password')
                     <p role="alert" class="mb-4 text-center text-sm text-white">{{ $message }}</p>
                 @enderror
 

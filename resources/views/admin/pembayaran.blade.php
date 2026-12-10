@@ -29,7 +29,7 @@
             <p class="text-xs text-gray-500">Tinjau bukti transfer dan cocokkan dengan pesanan pelanggan.</p>
         </div>
         <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
-            • {{ $pendingCount }} bukti menunggu
+            {{ $pendingCount }} bukti menunggu
         </span>
     </div>
 
@@ -78,13 +78,13 @@
 
                 @if ($selectedPayment && $proof)
                     <div class="overflow-hidden rounded-2xl border border-gray-200 bg-gray-50">
-                        @if ($proof['is_image'])
+                        @if (!empty($proof['is_image']))
                             <a href="{{ $proof['url'] }}" target="_blank" rel="noopener noreferrer"
                                class="flex max-h-[34rem] items-center justify-center">
                                 <img src="{{ $proof['url'] }}" alt="Bukti pembayaran {{ $orderCode }}"
                                      class="max-h-[34rem] w-full object-contain">
                             </a>
-                        @elseif ($proof['is_pdf'])
+                        @elseif (!empty($proof['is_pdf']))
                             <iframe src="{{ $proof['url'] }}" title="Bukti pembayaran {{ $orderCode }}"
                                     class="h-[34rem] w-full bg-white"></iframe>
                         @endif
@@ -131,7 +131,7 @@
                 @endif
             </div>
 
-            @if ($selectedPayment && $proof)
+            @if ($selectedPayment && $proof && !empty($proof['download_url']))
                 <a href="{{ $proof['download_url'] }}"
                    class="mt-4 inline-flex w-fit items-center rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold hover:bg-gray-50">
                     Unduh bukti
@@ -158,7 +158,7 @@
                     <p class="text-xs text-gray-500">
                         {{ $order?->jenis_pesanan ?? 'Pesanan' }}
                         @if ($order?->tema_pilihan)
-                            • {{ $order->tema_pilihan }}
+                            - {{ $order->tema_pilihan }}
                         @endif
                     </p>
                     <p class="mt-1 text-[11px] text-gray-400">
@@ -212,7 +212,7 @@
                     </p>
 
                     @if ($proof)
-                        <form method="POST" action="{{ route('admin.pembayaran.approve', $selectedPayment) }}">
+                        <form method="POST" action="{{ route('admin.pembayaran.approve', $selectedPayment->id_pembayaran) }}">
                             @csrf
                             <label class="flex items-start gap-2 text-xs text-gray-600">
                                 <input type="checkbox" name="checks[amount]" value="1"
@@ -260,7 +260,7 @@
                         <p class="text-xs text-gray-500">Persetujuan tidak tersedia tanpa bukti yang dapat diperiksa.</p>
                     @endif
 
-                    <form method="POST" action="{{ route('admin.pembayaran.reject', $selectedPayment) }}"
+                    <form method="POST" action="{{ route('admin.pembayaran.reject', $selectedPayment->id_pembayaran) }}"
                           onsubmit="return confirm('Tolak bukti pembayaran ini?');">
                         @csrf
                         <button type="submit"

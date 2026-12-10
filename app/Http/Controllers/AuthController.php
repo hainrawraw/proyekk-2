@@ -3,38 +3,38 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use illuminate\Http\Request;
-use illuminate\Support\Fecades\Auth;
-use illuminate\Support\Fecades\Hash;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    // Menampilkan halaman login
+    // Menampilkan halaman login admin
     public function showLogin()
     {
-        return view('welcome');
+        return view('admin.login');
     }
 
-    // Memproses login pengguna
+    // Memproses login pengguna (mendukung input email atau nama/username)
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => 'required|email',
+            'username' => 'required|string',
             'password' => 'required|string',
         ]);
 
-        if (Auth::attempt($credentials)) {
+        $loginInput = $credentials['username'];
+        $field = filter_var($loginInput, FILTER_VALIDATE_EMAIL) ? 'email' : 'name';
+
+        if (Auth::attempt([$field => $loginInput, 'password' => $credentials['password']])) {
             $request->session()->regenerate();
 
-             if (Auth::user()->role === 'admin') {
-                return redirect()->route('dashboard');
+            return redirect()->route('dashboard');
         }
 
-        return redirect()->route('dashboard');
-}
         return back()
-            ->withErrors(['email' => 'Email atau password salah.'])
-            ->onlyInput('email');
+            ->withErrors(['username' => 'Username/email atau password salah.'])
+            ->onlyInput('username');
     }
 
     // Menampilkan halaman registrasi

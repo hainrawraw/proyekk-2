@@ -41,7 +41,11 @@
 <body class="bg-[#fcf8f9] text-gray-800 font-sans antialiased">
 
     <div class="min-h-screen flex flex-col">
-        @php($currentAdmin = Auth::guard('admin')->user())
+        @php
+            $currentAdmin = Auth::user();
+            $adminName = $currentAdmin->name ?? $currentAdmin->nama_admin ?? 'Admin';
+            $adminRole = $currentAdmin->role ?? 'admin';
+        @endphp
         <!-- TOP NAVBAR -->
         <header class="bg-white border-b border-pink-100 h-16 px-6 flex items-center justify-between sticky top-0 z-30">
             <div class="flex items-center gap-3 w-60">
@@ -85,11 +89,11 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <div class="w-8 h-8 rounded-full bg-pink-100 text-brand-700 flex items-center justify-center text-xs font-bold">
-                        {{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($currentAdmin->nama_admin, 0, 1)) }}
+                        {{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($adminName, 0, 1)) }}
                     </div>
                     <div>
-                        <p class="text-xs font-bold text-gray-800">{{ $currentAdmin->nama_admin }}</p>
-                        <p class="text-[10px] text-gray-400">{{ ucfirst($currentAdmin->role) }}</p>
+                        <p class="text-xs font-bold text-gray-800">{{ $adminName }}</p>
+                        <p class="text-[10px] text-gray-400">{{ ucfirst($adminRole) }}</p>
                     </div>
                 </div>
             </div>
